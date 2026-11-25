@@ -1,29 +1,26 @@
-from constants import GameState, GRID_ROWS, GRID_COLS
 from model.car import Car
 from model.circuit import Circuit
-from model.road_tile import RoadTile
 
 
 class GameModel:
-
     def __init__(self):
-        self.state: str = GameState.MENU
-        self.circuit: Circuit | None = None
-        self.car: Car | None = None
+        self.state = "menu"
+        self.circuit: Circuit = Circuit.from_layout()
+        start_col, start_row = self.circuit.start_positions.get(1, (1, 1))
+        self.car: Car = Car(start_col=start_col, start_row=start_row)
+
+    def start_game(self) -> None:
+        self.load_circuit()
+        start_col, start_row = self.circuit.start_positions.get(1, (1, 1))
+        self.car = Car(start_col=start_col, start_row=start_row)
+        self.state = "playing"
 
     def load_circuit(self) -> None:
-        grid = [[RoadTile(col=col_idx, row=row_idx)
-                for row_idx in range(GRID_COLS)] for col_idx in range(GRID_ROWS)]
         self.circuit = Circuit.from_layout()
-        self.spawn_car()
-
-    def spawn_car(self) -> None:
-        self.car = Car(7, 1)
 
     def update(self) -> None:
-        if self.state != GameState.RACING or self.circuit is None:
+        if self.state != "playing" or self.car is None or self.circuit is None:
             return
-        if hasattr(self.car, "update_position"):
-            self.car.update_position()
-        elif hasattr(self.car, "update"):
-            self.car.update(1 / 60)
+        current_tile = self.circuit.get_tile_at_pixel(self.car.x, self.car.y)
+        current_tile.apply_effect(self.car)
+        self.car.update(1 / 60, current_tile)

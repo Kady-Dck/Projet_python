@@ -11,17 +11,18 @@ class Tile(ABC):
         col: int,
         row: int,
         color: tuple[int, int, int],
+        grip: float = 1100.0,
+        slide_friction: float = 900.0,
         traction: float = 1.0,
-        drift_threshold: float = 0.3,
-        drift_friction: float = 0.05,
         passable: bool = True,
     ):
         self.col = col
         self.row = row
         self.color = color
+        # Attributs physiques attendus directement par Car.update(dt, surface)
+        self.grip = grip
+        self.slide_friction = slide_friction
         self.traction = traction
-        self.drift_threshold = drift_threshold
-        self.drift_friction = drift_friction
         self.passable = passable
         self.sprite: pygame.Surface | None = None
 
@@ -31,7 +32,7 @@ class Tile(ABC):
         pass
 
     def get_sprite(self, tile_size: int = TILE_SIZE) -> pygame.Surface:
-        """Dessine la case avec sa couleur et sa bordure."""
+        """Dessine la case avec sa couleur et sa bordure (mise en cache)."""
         if self.sprite and self.sprite.get_width() == tile_size:
             return self.sprite
         surface = pygame.Surface((tile_size, tile_size))
@@ -43,74 +44,71 @@ class Tile(ABC):
 
 
 class RoadTile(Tile):
-    """Route : bonne traction, difficile de déraper."""
+    """Route : adhérence élevée, difficile de déraper."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(80, 80, 90), traction=1.0, drift_threshold=0.55, drift_friction=0.12)
+        super().__init__(col, row, color=(80, 80, 90), grip=1100.0, slide_friction=900.0, traction=1.0)
 
     def apply_effect(self, car) -> None:
-        car.current_traction = self.traction
-        car.current_drift_threshold = self.drift_threshold
-        car.current_drift_friction = self.drift_friction
+        pass
 
 
 class GrassTile(Tile):
-    """Herbe : traction moyenne, facile de déraper."""
+    """Herbe : adhérence et traction réduites, dérapage facile."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(45, 150, 60), traction=0.75, drift_threshold=0.25, drift_friction=0.08)
+        super().__init__(col, row, color=(45, 150, 60), grip=550.0, slide_friction=450.0, traction=0.70)
 
     def apply_effect(self, car) -> None:
-        car.current_traction = self.traction
-        car.current_drift_threshold = self.drift_threshold
-        car.current_drift_friction = self.drift_friction
+        pass
 
 
 class DirtTile(Tile):
-    """Terre : traction moyenne, très facile de déraper."""
+    """Terre : adhérence moyenne, dérapage très facile mais contrôlable."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(140, 90, 45), traction=0.70, drift_threshold=0.15, drift_friction=0.05)
+        super().__init__(col, row, color=(140, 90, 45), grip=400.0, slide_friction=350.0, traction=0.75)
 
     def apply_effect(self, car) -> None:
-        car.current_traction = self.traction
-        car.current_drift_threshold = self.drift_threshold
-        car.current_drift_friction = self.drift_friction
+        pass
 
 
 class IceTile(Tile):
-    """Glace : faible traction, glisse permanente."""
+    """Glace : quasi aucune adhérence ni frottement, glisse permanente."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(170, 225, 250), traction=0.35, drift_threshold=0.05, drift_friction=0.01)
+        super().__init__(col, row, color=(170, 225, 250), grip=120.0, slide_friction=60.0, traction=0.45)
 
     def apply_effect(self, car) -> None:
-        car.current_traction = self.traction
-        car.current_drift_threshold = self.drift_threshold
-        car.current_drift_friction = self.drift_friction
+        pass
 
 
 class VoidTile(Tile):
     """Vide : téléporte la voiture au dernier checkpoint à vitesse nulle."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(20, 20, 30), traction=0.0, drift_threshold=0.0, drift_friction=0.0)
+        super().__init__(col, row, color=(20, 20, 30), grip=0.0, slide_friction=0.0, traction=0.0)
 
     def apply_effect(self, car) -> None:
         if hasattr(car, "respawn_at_checkpoint"):
             car.respawn_at_checkpoint()
+        elif hasattr(car, "reset_to") and hasattr(car, "last_checkpoint_pos"):
+            cx, cy, cangle = car.last_checkpoint_pos
+            car.reset_to(cx, cy, cangle)
         else:
-            car.speed = 0.0
+            car.vx = 0.0
+            car.vy = 0.0
 
 
 class WallTile(Tile):
     """Mur infranchissable."""
 
     def __init__(self, col: int, row: int):
-        super().__init__(col, row, color=(40, 40, 45), traction=0.0, drift_threshold=0.0, drift_friction=0.0, passable=False)
+        super().__init__(col, row, color=(40, 40, 45), grip=0.0, slide_friction=0.0, traction=0.0, passable=False)
 
     def apply_effect(self, car) -> None:
-        car.speed = 0.0
+        car.vx = 0.0
+        car.vy = 0.0
 
 
 class BlockTile(RoadTile):
@@ -177,18 +175,16 @@ class FinishTile(BlockTile):
 
 
 class BoostTile(BlockTile):
-    """Bloc de boost (B) : donne une accélération."""
+    """Bloc de boost (B) : active le boost de la voiture."""
 
-    def __init__(self, col: int, row: int, boost_amount: float = 1.5):
+    def __init__(self, col: int, row: int, duration: float = 1.0):
         super().__init__(col, row, label="B", label_color=(255, 180, 0))
-        self.boost_amount = boost_amount
+        self.duration = duration
 
     def apply_effect(self, car) -> None:
         super().apply_effect(car)
-        if hasattr(car, "apply_boost"):
-            car.apply_boost(self.boost_amount)
-        else:
-            car.speed += self.boost_amount
+        if hasattr(car, "boost"):
+            car.boost(self.duration)
 
 
 class ItemBoxTile(BlockTile):
@@ -253,11 +249,14 @@ class ResetEffectsTile(BlockTile):
 
 
 class OilSlickTile(BlockTile):
-    """Bloc bonus (+1 pt) : flaque d'huile qui ralentit la voiture."""
+    """Bloc bonus (+1 pt) : flaque d'huile qui fait glisser et ralentit la voiture."""
 
     def __init__(self, col: int, row: int):
         super().__init__(col, row, label="~", label_color=(180, 130, 255), bg_color=(45, 35, 55))
+        self.grip = 80.0
+        self.slide_friction = 40.0
 
     def apply_effect(self, car) -> None:
         super().apply_effect(car)
-        car.speed *= 0.90
+        car.vx *= 0.92
+        car.vy *= 0.92
