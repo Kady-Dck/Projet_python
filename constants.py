@@ -12,8 +12,13 @@ CAR_HEIGHT = 50
 
 
 class GameState:
+    """États possibles du jeu (voir l'automate dans docs/interfaces_partie3.md)."""
     MENU = "menu"
+    CIRCUIT_SELECT = "circuit_select"
+    CAR_SELECT = "car_select"
     RACING = "racing"
+    PAUSED = "paused"
+    FINISHED = "finished"
 
 
 # --- Couleurs UI ---
