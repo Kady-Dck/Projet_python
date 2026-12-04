@@ -111,14 +111,28 @@ l'air quadratique limite la vitesse maximale.
 
 | Usage | Membre 1 | Membre 2 | Membre 3 |
 |---|---|---|---|
-| Traduire ou expliquer le sujet | oui | | |
-| Aide à la conception | oui | | |
-| Écriture du code | oui | | |
-| Débogage | oui | | |
-| Commentaires et docstrings | oui | | |
-| Diagramme de classes UML | non | | |
+| Traduire ou expliquer le sujet | oui | oui | oui |
+| Aide à la conception | oui | oui | oui |
+| Écriture du code | oui | oui | oui |
+| Débogage | oui | oui | oui |
+| Commentaires et docstrings | oui | oui | oui |
+| Diagramme de classes UML | non | non | non |
 
 Membre 1 : un assistant IA (Claude) a été utilisé pour expliquer le sujet,
 proposer le modèle physique de la voiture, écrire une première version de
 `model/car.py` et de ses tests, déboguer, et aider à mettre en place le dépôt.
 Le code a ensuite été relu et testé.
+
+Membre 2 : un assistant IA (Gemini) a été utilisé pour expliquer le sujet,
+concevoir les classes de cases et de circuit (`Tile` et ses sous-classes,
+`Circuit`), écrire une première version de `model/tile.py` et
+`model/circuit.py`, déboguer, et rédiger les commentaires et docstrings.
+Le code a ensuite été relu et testé.
+
+Membre 3 : un assistant IA (Claude) a été utilisé pour expliquer le sujet,
+concevoir la partie 3 (automate des menus, classes `Race`, `Player`, `Item`
+et `Hazard`), écrire une première version de `model/game_model.py`,
+`model/race.py`, `model/player.py`, `model/items.py`, `model/hazards.py`,
+`view/game_view.py`, `controller/game_controller.py` et
+`controller/input_handler.py`, intégrer ce code à celui de l'équipe, le
+tester, et aider à l'utilisation de GitHub. Le code a ensuite été relu et testé.
